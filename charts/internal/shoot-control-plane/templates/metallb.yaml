@@ -526,8 +526,8 @@ spec:
           protocol: UDP
         resources:
           limits:
-            cpu: 100m
-            memory: 100Mi
+            cpu: 200m
+            memory: 400Mi
         readinessProbe:
           failureThreshold: 3
           httpGet:
