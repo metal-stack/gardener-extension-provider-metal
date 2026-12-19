@@ -49,6 +49,20 @@ type ControllerConfiguration struct {
 	// NetworkPolicies contains extra configuration for network policies
 	// +optional
 	NetworkPolicies *NetworkPolicies `json:"networkPolicies,omitempty"`
+
+	// IPv6 contains the configuration for shoots using IPv6.
+	// +optional
+	IPv6 *IPv6Configuration `json:"ipv6,omitempty"`
+}
+
+// IPv6Configuration contains the configuration for shoots using IPv6.
+type IPv6Configuration struct {
+	// PodsCIDR is the IPv6 pod network of shoots. Defaults to fd00:10:240::/48.
+	// +optional
+	PodsCIDR *string `json:"podsCIDR,omitempty"`
+	// ServicesCIDR is the IPv6 service network of shoots. Defaults to fd00:10:248::/112.
+	// +optional
+	ServicesCIDR *string `json:"servicesCIDR,omitempty"`
 }
 
 // MachineImage is a mapping from logical names and versions to GCP-specific identifiers.

@@ -75,6 +75,13 @@ func (a *actuator) Reconcile(ctx context.Context, logger logr.Logger, infrastruc
 		mclient:              mclient,
 		clusterID:            string(cluster.Shoot.GetUID()),
 	}
+	if err := checkFirewallNetworkIPFamilies(ctx, networkReconciler); err != nil {
+		return &reconciler.RequeueAfterError{
+			Cause:        err,
+			RequeueAfter: 30 * time.Second,
+		}
+	}
+
 	nodeNetwork, err := ensureNodeNetwork(ctx, networkReconciler, internalInfrastructureStatus)
 	if err != nil {
 		return &reconciler.RequeueAfterError{
@@ -87,7 +94,7 @@ func (a *actuator) Reconcile(ctx context.Context, logger logr.Logger, infrastruc
 		internalInfrastructureStatus.NetworkID = &nodeNetwork.id
 	}
 
-	err = updateProviderStatus(ctx, a.client, infrastructure, internalInfrastructureStatus, nodeNetwork.prefixes, cluster)
+	err = updateProviderStatus(ctx, a.client, infrastructure, internalInfrastructureStatus, nodeNetwork.prefixes, cluster, a.controllerConfig)
 	if err != nil {
 		return err
 	}

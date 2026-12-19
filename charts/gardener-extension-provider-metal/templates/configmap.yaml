@@ -50,3 +50,7 @@ data:
       ingressController:
 {{ toYaml .Values.config.networkPolicies.ingressController | indent 8 }}
 {{- end }}
+{{- with .Values.config.ipv6 }}
+    ipv6:
+{{ toYaml . | indent 6 }}
+{{- end }}

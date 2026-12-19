@@ -65,3 +65,20 @@ func Test_anyCIDRs(t *testing.T) {
 	require.Equal(t, []string{"::/0"}, anyCIDRs([]gardencorev1beta1.IPFamily{ipv6}))
 	require.Equal(t, []string{"0.0.0.0/0", "::/0"}, anyCIDRs([]gardencorev1beta1.IPFamily{ipv4, ipv6}))
 }
+
+func Test_checkDefaultExternalNetworkIPFamilies(t *testing.T) {
+	ipv4 := gardencorev1beta1.IPFamilyIPv4
+	ipv6 := gardencorev1beta1.IPFamilyIPv6
+	dualStack := []gardencorev1beta1.IPFamily{ipv4, ipv6}
+
+	nws := networkMap{
+		"internet":    {Prefixes: []string{"185.1.2.0/24", "2001:db8:1::/48"}},
+		"internet-v4": {Prefixes: []string{"185.1.2.0/24"}},
+	}
+
+	require.NoError(t, checkDefaultExternalNetworkIPFamilies(nws, "internet-v4", []gardencorev1beta1.IPFamily{ipv4}))
+	require.NoError(t, checkDefaultExternalNetworkIPFamilies(nws, "", dualStack))
+	require.NoError(t, checkDefaultExternalNetworkIPFamilies(nws, "internet", dualStack))
+	require.EqualError(t, checkDefaultExternalNetworkIPFamilies(nws, "internet-v4", dualStack), "default external network internet-v4 has no prefix for ip family IPv6: [185.1.2.0/24]")
+	require.EqualError(t, checkDefaultExternalNetworkIPFamilies(nws, "unknown", dualStack), "default external network unknown does not exist in metal-api")
+}

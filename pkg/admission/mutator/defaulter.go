@@ -36,6 +36,10 @@ func (d *defaulter) defaultShoot(shoot *gardenv1beta1.Shoot) error {
 		shoot.Spec.Kubernetes.KubeControllerManager.NodeCIDRMaskSize = new(d.c.nodeCIDRMaskSize())
 	}
 
+	if hasIPv6(shoot) && shoot.Spec.Kubernetes.KubeControllerManager.NodeCIDRMaskSizeIPv6 == nil {
+		shoot.Spec.Kubernetes.KubeControllerManager.NodeCIDRMaskSizeIPv6 = new(d.c.nodeCIDRMaskSizeIPv6())
+	}
+
 	if shoot.Spec.Kubernetes.Kubelet == nil {
 		shoot.Spec.Kubernetes.Kubelet = &gardenv1beta1.KubeletConfig{}
 	}
@@ -151,6 +155,21 @@ func (d *defaulter) defaultCalicoConfig(shoot *gardenv1beta1.Shoot) error {
 		networkConfig.IPv4.Mode = new(d.c.calicoPoolMode())
 	}
 
+	if hasIPv6(shoot) {
+		if networkConfig.IPv6 == nil {
+			networkConfig.IPv6 = &calicoextensionv1alpha1.IPv6{}
+		}
+
+		if networkConfig.IPv6.Mode == nil {
+			networkConfig.IPv6.Mode = new(d.c.calicoPoolMode())
+		}
+
+		// pods use unique local addresses, which must be masqueraded when leaving the node
+		if networkConfig.IPv6.SourceNATEnabled == nil {
+			networkConfig.IPv6.SourceNATEnabled = new(true)
+		}
+	}
+
 	if networkConfig.Typha == nil {
 		networkConfig.Typha = &calicoextensionv1alpha1.Typha{
 			Enabled: d.c.calicoTyphaEnabled(),
@@ -205,6 +224,17 @@ func (d *defaulter) defaultCiliumConfig(shoot *gardenv1beta1.Shoot) error {
 
 	if networkConfig.IPv4NativeRoutingCIDREnabled == nil {
 		networkConfig.IPv4NativeRoutingCIDREnabled = new(d.c.ciliumIPv4NativeRoutingCIDREnabled())
+	}
+
+	if hasIPv6(shoot) {
+		if networkConfig.IPv6NativeRoutingCIDREnabled == nil {
+			networkConfig.IPv6NativeRoutingCIDREnabled = new(d.c.ciliumIPv4NativeRoutingCIDREnabled())
+		}
+
+		// pods use unique local addresses, which must be masqueraded when leaving the node
+		if networkConfig.EnableIPv6Masquerade == nil {
+			networkConfig.EnableIPv6Masquerade = new(true)
+		}
 	}
 
 	if networkConfig.LoadBalancingMode == nil {
@@ -270,4 +300,12 @@ func hasIPv4(shoot *gardenv1beta1.Shoot) bool {
 		return true
 	}
 	return slices.Contains(shoot.Spec.Networking.IPFamilies, gardenv1beta1.IPFamilyIPv4)
+}
+
+// hasIPv6 returns true if the shoot uses IPv6, either single-stack or dual-stack.
+func hasIPv6(shoot *gardenv1beta1.Shoot) bool {
+	if shoot.Spec.Networking == nil {
+		return false
+	}
+	return slices.Contains(shoot.Spec.Networking.IPFamilies, gardenv1beta1.IPFamilyIPv6)
 }

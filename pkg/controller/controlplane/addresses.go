@@ -7,6 +7,8 @@ import (
 	"slices"
 
 	gardencorev1beta1 "github.com/gardener/gardener/pkg/apis/core/v1beta1"
+
+	"github.com/metal-stack/gardener-extension-provider-metal/pkg/apis/metal/helper"
 )
 
 const (
@@ -67,4 +69,25 @@ func anyCIDRs(ipFamilies []gardencorev1beta1.IPFamily) []string {
 		cidrs = append(cidrs, ipv6Any)
 	}
 	return cidrs
+}
+
+// checkDefaultExternalNetworkIPFamilies checks that the default external network has a prefix in every ip family of the shoot,
+// so the cloud-controller-manager can assign load balancer ips of every family. IPv4 shoots are not checked.
+func checkDefaultExternalNetworkIPFamilies(nws networkMap, networkID string, ipFamilies []gardencorev1beta1.IPFamily) error {
+	if networkID == "" || gardencorev1beta1.IsIPv4SingleStack(ipFamilies) {
+		return nil
+	}
+
+	nw, ok := nws[networkID]
+	if !ok {
+		return fmt.Errorf("default external network %s does not exist in metal-api", networkID)
+	}
+
+	for _, family := range ipFamilies {
+		if len(helper.FilterPrefixesByIPFamilies(nw.Prefixes, []gardencorev1beta1.IPFamily{family})) == 0 {
+			return fmt.Errorf("default external network %s has no prefix for ip family %s: %v", networkID, family, nw.Prefixes)
+		}
+	}
+
+	return nil
 }

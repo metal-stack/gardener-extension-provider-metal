@@ -769,6 +769,10 @@ func getCCMChartValues(
 		return nil, err
 	}
 
+	if err := checkDefaultExternalNetworkIPFamilies(nws, defaultExternalNetwork, helper.ShootIPFamilies(cluster)); err != nil {
+		return nil, err
+	}
+
 	serverSecret, found := secretsReader.Get(metal.CloudControllerManagerServerName)
 	if !found {
 		return nil, fmt.Errorf("secret %q not found", metal.CloudControllerManagerServerName)

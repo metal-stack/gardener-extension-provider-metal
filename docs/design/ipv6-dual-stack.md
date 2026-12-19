@@ -1,6 +1,6 @@
 # IPv6 and Dual-Stack Shoot Clusters
 
-Status: accepted, phase 1 implemented
+Status: accepted, phases 1 and 2 implemented
 
 ## Context
 
@@ -81,6 +81,7 @@ The mutator works per family:
   - For IPv6-only, the IPv4-specific settings are not set.
 - **Calico, IPv6 present:**
   - `ipv6.mode` gets the same configured pool mode as IPv4.
+  - `ipv6.sourceNATEnabled` is set to `true`. Calico disables IPv6 masquerading by default, but the ULA pod ranges must be masqueraded on the node.
   - For IPv6-only, the `ipv4` block is not set.
 
 The IPv6 default ranges and the IPv6 node mask size are configurable in the controller config.
@@ -90,7 +91,9 @@ The IPv6 default ranges and the IPv6 node mask size are configurable in the cont
 Pods and services use unique local addresses (ULA). Pod traffic is masqueraded on the node, as for IPv4 today, so the firewall only sees node addresses. No extra allocation in metal-api is needed.
 
 - **IPv6-only:** the ranges are in the shoot spec, set by the mutator.
-- **Dual-stack:** the spec holds the IPv4 ranges. The infrastructure actuator reports the IPv6 ranges in `Infrastructure.status.networking`, and Gardener copies them into `shoot.status.networking`.
+- **Dual-stack:** the spec holds the IPv4 ranges. The infrastructure actuator reports the IPv6 ranges in `Infrastructure.status.networking`, and Gardener copies them into `shoot.status.networking`. Once reported, the IPv6 ranges are taken from the existing status on every reconcile, so changing the controller config only affects new shoots.
+
+The IPv6 ranges are set in the controller config (`ipv6.podsCIDR`, `ipv6.servicesCIDR`) for the infrastructure controller, and through `DEFAULTER_*` environment variables for the admission mutator, like the existing IPv4 defaults.
 
 Routable IPv6 pod and service ranges allocated from metal-api could be added later as an opt-in.
 
