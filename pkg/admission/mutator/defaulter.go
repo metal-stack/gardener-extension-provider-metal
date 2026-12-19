@@ -2,6 +2,7 @@ package mutator
 
 import (
 	"errors"
+	"slices"
 	"sort"
 	"strings"
 
@@ -31,7 +32,7 @@ func (d *defaulter) defaultShoot(shoot *gardenv1beta1.Shoot) error {
 		shoot.Spec.Kubernetes.KubeControllerManager = &gardenv1beta1.KubeControllerManagerConfig{}
 	}
 
-	if shoot.Spec.Kubernetes.KubeControllerManager.NodeCIDRMaskSize == nil {
+	if hasIPv4(shoot) && shoot.Spec.Kubernetes.KubeControllerManager.NodeCIDRMaskSize == nil {
 		shoot.Spec.Kubernetes.KubeControllerManager.NodeCIDRMaskSize = new(d.c.nodeCIDRMaskSize())
 	}
 
@@ -92,12 +93,14 @@ func (d *defaulter) defaultNetworking(shoot *gardenv1beta1.Shoot) error {
 		shoot.Spec.Networking.Type = new(d.c.networkType())
 	}
 
-	if shoot.Spec.Networking.Pods == nil {
-		shoot.Spec.Networking.Pods = new(d.c.podsCIDR())
-	}
+	if hasIPv4(shoot) {
+		if shoot.Spec.Networking.Pods == nil {
+			shoot.Spec.Networking.Pods = new(d.c.podsCIDR())
+		}
 
-	if shoot.Spec.Networking.Services == nil {
-		shoot.Spec.Networking.Services = new(d.c.servicesCIDR())
+		if shoot.Spec.Networking.Services == nil {
+			shoot.Spec.Networking.Services = new(d.c.servicesCIDR())
+		}
 	}
 
 	// we only default networking config if there is no provider config given
@@ -258,4 +261,13 @@ func getOsAndSemverFromImage(id string) (string, *semver.Version, error) {
 		return "", nil, err
 	}
 	return os, v, nil
+}
+
+// hasIPv4 returns true if the shoot uses IPv4, either single-stack or dual-stack.
+// Shoots without ip families are treated as IPv4 single-stack.
+func hasIPv4(shoot *gardenv1beta1.Shoot) bool {
+	if shoot.Spec.Networking == nil || len(shoot.Spec.Networking.IPFamilies) == 0 {
+		return true
+	}
+	return slices.Contains(shoot.Spec.Networking.IPFamilies, gardenv1beta1.IPFamilyIPv4)
 }

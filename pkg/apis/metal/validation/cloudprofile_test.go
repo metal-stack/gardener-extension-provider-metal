@@ -2,6 +2,7 @@ package validation_test
 
 import (
 	"github.com/gardener/gardener/pkg/apis/core"
+	gardencorev1beta1 "github.com/gardener/gardener/pkg/apis/core/v1beta1"
 	apismetal "github.com/metal-stack/gardener-extension-provider-metal/pkg/apis/metal"
 
 	. "github.com/metal-stack/gardener-extension-provider-metal/pkg/apis/metal/validation"
@@ -55,6 +56,30 @@ var _ = Describe("CloudProfileConfig validation", func() {
 			errorList := ValidateCloudProfileConfig(cloudProfileConfig, cloudProfile, path)
 
 			Expect(errorList).To(BeEmpty())
+		})
+
+		It("should validate partition ip families", func() {
+			cloudProfileConfig.MetalControlPlanes = map[string]apismetal.MetalControlPlane{
+				"prod": {
+					Partitions: map[string]apismetal.Partition{
+						"partition-a": {IPFamilies: []gardencorev1beta1.IPFamily{gardencorev1beta1.IPFamilyIPv4, gardencorev1beta1.IPFamilyIPv6}},
+						"partition-b": {IPFamilies: []gardencorev1beta1.IPFamily{"IPv5", gardencorev1beta1.IPFamilyIPv6, gardencorev1beta1.IPFamilyIPv6}},
+					},
+				},
+			}
+
+			errorList := ValidateCloudProfileConfig(cloudProfileConfig, cloudProfile, path)
+
+			Expect(errorList).To(ConsistOf(
+				PointTo(MatchFields(IgnoreExtras, Fields{
+					"Type":  Equal(field.ErrorTypeNotSupported),
+					"Field": Equal("test.metalControlPlanes.prod.partition-b.ipFamilies[0]"),
+				})),
+				PointTo(MatchFields(IgnoreExtras, Fields{
+					"Type":  Equal(field.ErrorTypeDuplicate),
+					"Field": Equal("test.metalControlPlanes.prod.partition-b.ipFamilies[2]"),
+				})),
+			))
 		})
 
 		It("should pass properly configured control plane partitions", func() {

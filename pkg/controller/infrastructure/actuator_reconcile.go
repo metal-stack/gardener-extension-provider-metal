@@ -19,7 +19,6 @@ import (
 	"github.com/metal-stack/gardener-extension-provider-metal/pkg/apis/metal/helper"
 	metalgo "github.com/metal-stack/metal-go"
 	metalip "github.com/metal-stack/metal-go/api/client/ip"
-	"github.com/metal-stack/metal-go/api/client/network"
 	"github.com/metal-stack/metal-go/api/models"
 
 	extensionscontroller "github.com/gardener/gardener/extensions/pkg/controller"
@@ -76,7 +75,7 @@ func (a *actuator) Reconcile(ctx context.Context, logger logr.Logger, infrastruc
 		mclient:              mclient,
 		clusterID:            string(cluster.Shoot.GetUID()),
 	}
-	nodeCIDR, err := ensureNodeNetwork(ctx, networkReconciler)
+	nodeNetwork, err := ensureNodeNetwork(ctx, networkReconciler, internalInfrastructureStatus)
 	if err != nil {
 		return &reconciler.RequeueAfterError{
 			Cause:        err,
@@ -84,7 +83,11 @@ func (a *actuator) Reconcile(ctx context.Context, logger logr.Logger, infrastruc
 		}
 	}
 
-	err = updateProviderStatus(ctx, a.client, infrastructure, internalInfrastructureStatus, &nodeCIDR)
+	if nodeNetwork.id != "" {
+		internalInfrastructureStatus.NetworkID = &nodeNetwork.id
+	}
+
+	err = updateProviderStatus(ctx, a.client, infrastructure, internalInfrastructureStatus, nodeNetwork.prefixes, cluster)
 	if err != nil {
 		return err
 	}
@@ -238,42 +241,4 @@ func clearIPTags(ctx context.Context, mclient metalgo.Client, ip string) error {
 	}).WithContext(ctx), nil)
 
 	return err
-}
-
-func ensureNodeNetwork(ctx context.Context, r *networkReconciler) (string, error) {
-	if r.cluster.Shoot.Spec.Networking != nil && r.cluster.Shoot.Spec.Networking.Nodes != nil {
-		return *r.cluster.Shoot.Spec.Networking.Nodes, nil
-	}
-
-	if r.infrastructure.Status.NodesCIDR != nil {
-		resp, err := r.mclient.Network().FindNetworks(network.NewFindNetworksParams().WithBody(&models.V1NetworkFindRequest{
-			Projectid:   r.infrastructureConfig.ProjectID,
-			Partitionid: r.infrastructureConfig.PartitionID,
-			Labels:      map[string]string{tag.ClusterID: r.clusterID},
-		}).WithContext(ctx), nil)
-		if err != nil {
-			return "", err
-		}
-
-		if len(resp.Payload) != 0 {
-			return *r.infrastructure.Status.NodesCIDR, nil
-		}
-
-		return "", fmt.Errorf("node network disappeared from cloud provider: %s", *r.infrastructure.Status.NodesCIDR)
-	}
-
-	resp, err := r.mclient.Network().AllocateNetwork(network.NewAllocateNetworkParams().WithBody(&models.V1NetworkAllocateRequest{
-		Projectid:   r.infrastructureConfig.ProjectID,
-		Partitionid: r.infrastructureConfig.PartitionID,
-		Name:        r.cluster.Shoot.GetName(),
-		Description: r.clusterID,
-		Labels:      map[string]string{tag.ClusterID: r.clusterID},
-	}).WithContext(ctx), nil)
-	if err != nil {
-		return "", err
-	}
-
-	nodeCIDR := resp.Payload.Prefixes[0]
-
-	return nodeCIDR, nil
 }

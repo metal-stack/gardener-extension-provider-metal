@@ -48,6 +48,9 @@ type EgressRule struct {
 type InfrastructureStatus struct {
 	metav1.TypeMeta `json:",inline"`
 	Firewall        FirewallStatus `json:"firewall"`
+	// NetworkID is the ID of the shoot's private node network in metal-api.
+	// +optional
+	NetworkID *string `json:"networkID,omitempty"`
 }
 
 type FirewallStatus struct {

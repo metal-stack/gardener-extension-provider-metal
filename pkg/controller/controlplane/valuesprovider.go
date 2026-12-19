@@ -69,10 +69,6 @@ const (
 	caNameControlPlane = "ca-" + metal.Name + "-controlplane"
 	droptailerCAName   = "ca-" + metal.Name + "-droptailer"
 	metallbCAName      = "ca-" + metal.Name + "-metallb-webhook"
-
-	ipv4HostMask = "/32"
-	ipv6HostMask = "/128"
-	ipv4Any      = "0.0.0.0/0"
 )
 
 func secretConfigsFunc(namespace string) []extensionssecretsmanager.SecretConfigWithOptions {
@@ -520,7 +516,7 @@ func (vp *valuesProvider) GetControlPlaneShootChartValues(ctx context.Context, c
 func (vp *valuesProvider) getControlPlaneShootChartValues(ctx context.Context, cpConfig *apismetal.ControlPlaneConfig, cluster *extensionscontroller.Cluster, partition *apismetal.Partition, nws networkMap, infrastructure *extensionsv1alpha1.Infrastructure, infrastructureConfig *apismetal.InfrastructureConfig, secretsReader secretsmanager.Reader, checksums map[string]string) (map[string]any, error) {
 	namespace := cluster.ObjectMeta.Name
 
-	nodeCIDR, err := helper.GetNodeCIDR(infrastructure, cluster)
+	nodeCIDRs, err := helper.GetNodeCIDRs(infrastructure, cluster)
 	if err != nil {
 		return nil, err
 	}
@@ -576,6 +572,16 @@ func (vp *valuesProvider) getControlPlaneShootChartValues(ctx context.Context, c
 		}
 	}
 
+	apiserverCIDRs := []string{}
+	for _, ip := range apiserverIPs {
+		cidr, err := hostCIDR(ip)
+		if err != nil {
+			// the dns record may contain host names, which cannot be used in network policies
+			continue
+		}
+		apiserverCIDRs = append(apiserverCIDRs, cidr)
+	}
+
 	networkAccessType := apismetal.NetworkAccessBaseline
 	if cpConfig.NetworkAccessType != nil {
 		networkAccessType = *cpConfig.NetworkAccessType
@@ -585,24 +591,21 @@ func (vp *valuesProvider) getControlPlaneShootChartValues(ctx context.Context, c
 		return nil, fmt.Errorf("cluster-isolation is not supported in partition %q", infrastructureConfig.PartitionID)
 	}
 
+	ipFamilies := helper.ShootIPFamilies(cluster)
+
 	var dnsCidrs []string
 	if restrictedOrForbidden && partition.NetworkIsolation != nil {
 		dnsCidrs = make([]string, len(partition.NetworkIsolation.DNSServers))
 		for i, ip := range partition.NetworkIsolation.DNSServers {
-			parsedIP, err := netip.ParseAddr(ip)
+			cidr, err := hostCIDR(ip)
 			if err != nil {
 				return nil, fmt.Errorf("unable to parse dns ip:%w", err)
 			}
-			if parsedIP.Is4() {
-				dnsCidrs[i] = ip + ipv4HostMask
-			}
-			if parsedIP.Is6() {
-				dnsCidrs[i] = ip + ipv6HostMask
-			}
+			dnsCidrs[i] = cidr
 		}
 	}
 	if !restrictedOrForbidden {
-		dnsCidrs = []string{ipv4Any}
+		dnsCidrs = anyCIDRs(ipFamilies)
 	}
 	if len(dnsCidrs) == 0 {
 		return nil, fmt.Errorf("no dns configured")
@@ -612,20 +615,15 @@ func (vp *valuesProvider) getControlPlaneShootChartValues(ctx context.Context, c
 	if restrictedOrForbidden && partition.NetworkIsolation != nil {
 		ntpCidrs = make([]string, len(partition.NetworkIsolation.NTPServers))
 		for i, ip := range partition.NetworkIsolation.NTPServers {
-			parsedIP, err := netip.ParseAddr(ip)
+			cidr, err := hostCIDR(ip)
 			if err != nil {
 				return nil, fmt.Errorf("unable to parse ntp ip:%w", err)
 			}
-			if parsedIP.Is4() {
-				ntpCidrs[i] = ip + ipv4HostMask
-			}
-			if parsedIP.Is6() {
-				ntpCidrs[i] = ip + ipv6HostMask
-			}
+			ntpCidrs[i] = cidr
 		}
 	}
 	if !restrictedOrForbidden {
-		ntpCidrs = []string{ipv4Any}
+		ntpCidrs = anyCIDRs(ipFamilies)
 	}
 	if len(ntpCidrs) == 0 {
 		return nil, fmt.Errorf("no ntp configured")
@@ -644,8 +642,9 @@ func (vp *valuesProvider) getControlPlaneShootChartValues(ctx context.Context, c
 
 	values := map[string]any{
 		"imagePullPolicy": helper.ImagePullPolicyFromString(vp.controllerConfig.ImagePullPolicy),
-		"apiserverIPs":    apiserverIPs,
-		"nodeCIDR":        nodeCIDR,
+		"apiserverCIDRs":  apiserverCIDRs,
+		"anyCidrs":        anyCIDRs(ipFamilies),
+		"nodeCIDRs":       nodeCIDRs,
 		"duros":           durosValues,
 		"cilium":          ciliumValues,
 		"metallb":         metallbValues,
@@ -688,7 +687,12 @@ func (vp *valuesProvider) getControlPlaneShootChartValues(ctx context.Context, c
 		}
 
 		if found && ok {
+			durosEndpointCIDRs, err := endpointCIDRs(partitionConfig.Endpoints)
+			if err != nil {
+				return nil, fmt.Errorf("unable to parse duros endpoints: %w", err)
+			}
 			durosValues["endpoints"] = partitionConfig.Endpoints
+			durosValues["endpointCIDRs"] = durosEndpointCIDRs
 		} else {
 			durosValues["enabled"] = false
 		}
@@ -755,12 +759,7 @@ func getCCMChartValues(
 ) (map[string]any, error) {
 	projectID := infrastructureConfig.ProjectID
 
-	nodeCIDR, err := helper.GetNodeCIDR(infrastructure, cluster)
-	if err != nil {
-		return nil, err
-	}
-
-	privateNetwork, err := metalclient.GetPrivateNetworkFromNodeNetwork(ctx, mclient, projectID, nodeCIDR)
+	privateNetworkID, err := metalclient.GetPrivateNetworkID(ctx, mclient, projectID, infrastructure, cluster)
 	if err != nil {
 		return nil, err
 	}
@@ -786,7 +785,7 @@ func getCCMChartValues(
 			"projectID":              projectID,
 			"clusterID":              cluster.Shoot.UID,
 			"partitionID":            infrastructureConfig.PartitionID,
-			"networkID":              *privateNetwork.ID,
+			"networkID":              privateNetworkID,
 			"defaultExternalNetwork": defaultExternalNetwork,
 			"additionalNetworks":     strings.Join(infrastructureConfig.Firewall.Networks, ","),
 			"loadBalancer":           loadBalancer,
@@ -842,11 +841,15 @@ func getStorageControlPlaneChartValues(ctx context.Context, client client.Client
 		}
 
 		_, err := controllerutil.CreateOrUpdate(ctx, client, cp, func() error {
+			cidrs, err := endpointCIDRs(partitionConfig.Endpoints)
+			if err != nil {
+				return fmt.Errorf("unable to parse duros endpoints: %w", err)
+			}
+
 			var to []networkingv1.IPBlock
-			for _, e := range partitionConfig.Endpoints {
-				withoutPort := strings.Split(e, ":")
+			for _, cidr := range cidrs {
 				to = append(to, networkingv1.IPBlock{
-					CIDR: withoutPort[0] + "/32",
+					CIDR: cidr,
 				})
 			}
 
@@ -1070,16 +1073,9 @@ func firewallCompareFunc(a, b *models.V1FirewallResponse) int {
 }
 
 func registryMirrorToValueMap(r apismetal.RegistryMirror) (map[string]any, error) {
-	parsedIP, err := netip.ParseAddr(r.IP)
+	registryIP, err := hostCIDR(r.IP)
 	if err != nil {
 		return nil, fmt.Errorf("unable to parse registry ip:%w", err)
-	}
-	registryIP := parsedIP.String()
-	if parsedIP.Is4() {
-		registryIP = registryIP + ipv4HostMask
-	}
-	if parsedIP.Is6() {
-		registryIP = registryIP + ipv6HostMask
 	}
 
 	return map[string]any{

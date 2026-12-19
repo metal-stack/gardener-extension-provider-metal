@@ -351,6 +351,46 @@ func Test_defaulter_defaultShoot(t *testing.T) {
 				},
 			},
 		},
+		{
+			name: "IPv6-only shoot gets no IPv4 defaults",
+			shoot: &gardenv1beta1.Shoot{
+				Spec: gardenv1beta1.ShootSpec{
+					Kubernetes: gardenv1beta1.Kubernetes{
+						Kubelet: &gardenv1beta1.KubeletConfig{
+							MaxPods: new(int32(200)),
+						},
+					},
+					Provider: gardenv1beta1.Provider{
+						InfrastructureConfig: mustEncode(t, completeInfrastructureConfig),
+						Workers:              []gardenv1beta1.Worker{{}},
+					},
+					Networking: &gardenv1beta1.Networking{
+						Type:           new("cilium"),
+						ProviderConfig: mustEncode(t, completeCiliumSpec),
+						IPFamilies:     []gardenv1beta1.IPFamily{gardenv1beta1.IPFamilyIPv6},
+					},
+				},
+			},
+			want: &gardenv1beta1.Shoot{
+				Spec: gardenv1beta1.ShootSpec{
+					Kubernetes: gardenv1beta1.Kubernetes{
+						KubeControllerManager: &gardenv1beta1.KubeControllerManagerConfig{},
+						Kubelet: &gardenv1beta1.KubeletConfig{
+							MaxPods: new(int32(200)),
+						},
+					},
+					Provider: gardenv1beta1.Provider{
+						InfrastructureConfig: &runtime.RawExtension{Object: completeInfrastructureConfig},
+						Workers:              []gardenv1beta1.Worker{{}},
+					},
+					Networking: &gardenv1beta1.Networking{
+						Type:           new("cilium"),
+						ProviderConfig: mustEncode(t, completeCiliumSpec),
+						IPFamilies:     []gardenv1beta1.IPFamily{gardenv1beta1.IPFamilyIPv6},
+					},
+				},
+			},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -44,8 +44,8 @@ spec:
     - port: 4314
       protocol: TCP
     to:
-  {{- range $i, $ip := .Values.apiserverIPs }}
-      - cidr: {{ $ip }}/32
+  {{- range $i, $cidr := .Values.apiserverCIDRs }}
+      - cidr: {{ $cidr }}
   {{- end }}
 {{- if .Values.networkAccess.restrictedOrForbidden }}
 ---
@@ -73,7 +73,9 @@ metadata:
 spec:
   egress:
   - to:
-    - cidr: 0.0.0.0/0
+{{- range .Values.anyCidrs }}
+    - cidr: {{ . }}
+{{- end }}
     ports:
     - protocol: TCP
       port: 443
@@ -86,12 +88,14 @@ metadata:
 spec:
   egress:
   - to:
-    - cidr: 0.0.0.0/0
+{{- range .Values.anyCidrs }}
+    - cidr: {{ . }}
+{{- end }}
     ports:
     - protocol: TCP
       port: 80
 {{- end }}
-{{- if gt (len .Values.apiserverIPs) 0 }}
+{{- if gt (len .Values.apiserverCIDRs) 0 }}
 ---
 apiVersion: metal-stack.io/v1
 kind: ClusterwideNetworkPolicy
@@ -101,8 +105,8 @@ metadata:
 spec:
   egress:
   - to:
-{{- range $i, $ip := .Values.apiserverIPs }}
-    - cidr: {{ $ip }}/32
+{{- range $i, $cidr := .Values.apiserverCIDRs }}
+    - cidr: {{ $cidr }}
 {{- end }}
     ports:
     - protocol: TCP
@@ -129,7 +133,7 @@ spec:
     - port: 8009
       protocol: TCP
     to:
-{{ range $i, $endpoint := .Values.duros.endpoints }}
-    - cidr: {{ (split ":" $endpoint)._0 }}/32
+{{- range $i, $cidr := .Values.duros.endpointCIDRs }}
+    - cidr: {{ $cidr }}
 {{- end }}
 {{- end }}

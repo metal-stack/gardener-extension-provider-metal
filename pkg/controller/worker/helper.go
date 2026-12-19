@@ -82,30 +82,16 @@ func (a *actuator) getAdditionalData(ctx context.Context, worker *extensionsv1al
 		return nil, err
 	}
 
-	projectID := infrastructureConfig.ProjectID
-
-	nodeCIDR, err := helper.GetNodeCIDR(infrastructure, cluster)
+	privateNetworkID, err := a.privateNetworkID(ctx, mclient, infrastructureConfig.ProjectID, infrastructure, cluster)
 	if err != nil {
 		return nil, err
-	}
-
-	nw, err := a.networkCache.Get(context.WithValue(ctx, ClientKey, mclient), &cacheKey{
-		projectID: projectID,
-		nodeCIDR:  nodeCIDR,
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	if nw.ID == nil {
-		return nil, fmt.Errorf("private network id is nil")
 	}
 
 	return &additionalData{
 		mcp:                  metalControlPlane,
 		infrastructure:       infrastructure,
 		infrastructureConfig: infrastructureConfig,
-		privateNetworkID:     *nw.ID,
+		privateNetworkID:     privateNetworkID,
 		credentials:          credentials,
 		mclient:              mclient,
 		partition:            partition,
@@ -140,4 +126,36 @@ func (w *workerDelegate) updateWorkerProviderStatus(ctx context.Context, workerS
 	patch := client.MergeFrom(w.worker.DeepCopy())
 	w.worker.Status.ProviderStatus = &runtime.RawExtension{Object: workerStatusV1alpha1}
 	return w.client.Status().Patch(ctx, w.worker, patch)
+}
+
+// privateNetworkID returns the network ID stored in the infrastructure status.
+// For infrastructures that were reconciled before the network ID was stored, it searches the network by its node cidr.
+func (a *actuator) privateNetworkID(ctx context.Context, mclient metalgo.Client, projectID string, infrastructure *extensionsv1alpha1.Infrastructure, cluster *extensionscontroller.Cluster) (string, error) {
+	status, err := helper.InfrastructureStatusFromInfrastructure(infrastructure)
+	if err != nil {
+		return "", err
+	}
+
+	if status.NetworkID != nil && *status.NetworkID != "" {
+		return *status.NetworkID, nil
+	}
+
+	nodeCIDR, err := helper.GetNodeCIDR(infrastructure, cluster)
+	if err != nil {
+		return "", err
+	}
+
+	nw, err := a.networkCache.Get(context.WithValue(ctx, ClientKey, mclient), &cacheKey{
+		projectID: projectID,
+		nodeCIDR:  nodeCIDR,
+	})
+	if err != nil {
+		return "", err
+	}
+
+	if nw.ID == nil {
+		return "", fmt.Errorf("private network id is nil")
+	}
+
+	return *nw.ID, nil
 }

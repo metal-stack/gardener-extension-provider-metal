@@ -6,6 +6,7 @@ import (
 	"net/url"
 
 	"github.com/gardener/gardener/pkg/apis/core"
+	gardencorev1beta1 "github.com/gardener/gardener/pkg/apis/core/v1beta1"
 	apismetal "github.com/metal-stack/gardener-extension-provider-metal/pkg/apis/metal"
 
 	"k8s.io/apimachinery/pkg/util/sets"
@@ -46,6 +47,8 @@ func ValidateCloudProfileConfig(cloudProfileConfig *apismetal.CloudProfileConfig
 				allErrs = append(allErrs, field.Invalid(mcpField, partitionName, fmt.Sprintf("the control plane has a partition that is not a configured zone in any of the cloud profile regions: %v", availableZones.List())))
 			}
 
+			allErrs = append(allErrs, validatePartitionIPFamilies(partition.IPFamilies, mcpField.Child(partitionName, "ipFamilies"))...)
+
 			if partition.NetworkIsolation == nil {
 				continue
 			}
@@ -68,6 +71,26 @@ func ValidateCloudProfileConfig(cloudProfileConfig *apismetal.CloudProfileConfig
 			registryMirrorsField := networkIsolationField.Child("registryMirrors")
 			allErrs = append(allErrs, validateRegistryMirrors(registryMirrors, registryMirrorsField)...)
 		}
+	}
+
+	return allErrs
+}
+
+func validatePartitionIPFamilies(ipFamilies []gardencorev1beta1.IPFamily, fldPath *field.Path) field.ErrorList {
+	allErrs := field.ErrorList{}
+
+	supported := []string{string(gardencorev1beta1.IPFamilyIPv4), string(gardencorev1beta1.IPFamilyIPv6)}
+	seen := sets.New[gardencorev1beta1.IPFamily]()
+	for i, family := range ipFamilies {
+		switch family {
+		case gardencorev1beta1.IPFamilyIPv4, gardencorev1beta1.IPFamilyIPv6:
+		default:
+			allErrs = append(allErrs, field.NotSupported(fldPath.Index(i), family, supported))
+		}
+		if seen.Has(family) {
+			allErrs = append(allErrs, field.Duplicate(fldPath.Index(i), family))
+		}
+		seen.Insert(family)
 	}
 
 	return allErrs

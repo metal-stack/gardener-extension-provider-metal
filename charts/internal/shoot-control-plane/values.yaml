@@ -1,7 +1,8 @@
 ---
 kubernetesVersion: "1.16.0"
-apiserverIPs: []
-nodeCIDR:
+apiserverCIDRs: []
+anyCidrs: ["0.0.0.0/0"]
+nodeCIDRs: []
 
 images:
     droptailer: image-repository:image-tag
@@ -15,6 +16,7 @@ imagePullPolicy: IfNotPresent
 duros:
   enabled: false
   endpoints: []
+  endpointCIDRs: []
 
 cilium:
   enabled: false

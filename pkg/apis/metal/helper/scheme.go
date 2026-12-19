@@ -56,6 +56,18 @@ func InfrastructureConfigFromInfrastructure(infra *extensionsv1alpha1.Infrastruc
 	return nil, fmt.Errorf("provider config is not set on the infrastructure resource")
 }
 
+// InfrastructureStatusFromInfrastructure extracts the InfrastructureStatus from the
+// ProviderStatus section of the given Infrastructure. If no status is set yet, an empty status is returned.
+func InfrastructureStatusFromInfrastructure(infra *extensionsv1alpha1.Infrastructure) (*api.InfrastructureStatus, error) {
+	status := &api.InfrastructureStatus{}
+	if infra != nil && infra.Status.ProviderStatus != nil && infra.Status.ProviderStatus.Raw != nil {
+		if _, _, err := decoder.Decode(infra.Status.ProviderStatus.Raw, nil, status); err != nil {
+			return nil, fmt.Errorf("could not decode infrastructure status: %w", err)
+		}
+	}
+	return status, nil
+}
+
 // ControlPlaneConfigFromControlPlane extracts the ControlPlaneConfig from the
 // ProviderConfig section of the given ControlPlane.
 func ControlPlaneConfigFromControlPlane(cp *extensionsv1alpha1.ControlPlane) (*api.ControlPlaneConfig, error) {

@@ -46,6 +46,8 @@ type EgressRule struct {
 type InfrastructureStatus struct {
 	metav1.TypeMeta
 	Firewall FirewallStatus
+	// NetworkID is the ID of the shoot's private node network in metal-api.
+	NetworkID *string
 }
 
 type FirewallStatus struct {
