@@ -7,6 +7,8 @@ import (
 
 	calicoextensionv1alpha1 "github.com/gardener/gardener-extension-networking-calico/pkg/apis/calico/v1alpha1"
 	ciliumextensionv1alpha1 "github.com/gardener/gardener-extension-networking-cilium/pkg/apis/cilium/v1alpha1"
+
+	confighelper "github.com/metal-stack/gardener-extension-provider-metal/pkg/apis/config/helper"
 )
 
 type config struct{}
@@ -29,6 +31,14 @@ func (c *config) podsCIDR() string {
 
 func (c *config) servicesCIDR() string {
 	return c.string("DEFAULTER_SERVICESCIDR", "10.248.0.0/18")
+}
+
+func (c *config) podsCIDRIPv6() string {
+	return c.string("DEFAULTER_PODSCIDRIPV6", confighelper.DefaultIPv6PodsCIDR)
+}
+
+func (c *config) servicesCIDRIPv6() string {
+	return c.string("DEFAULTER_SERVICESCIDRIPV6", confighelper.DefaultIPv6ServicesCIDR)
 }
 
 func (c *config) networkType() string {

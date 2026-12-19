@@ -1,6 +1,6 @@
 # IPv6 and Dual-Stack Shoot Clusters
 
-Status: accepted, phases 1 and 2 implemented
+Status: accepted, phases 1 to 3 implemented
 
 ## Context
 
@@ -93,7 +93,7 @@ Pods and services use unique local addresses (ULA). Pod traffic is masqueraded o
 - **IPv6-only:** the ranges are in the shoot spec, set by the mutator.
 - **Dual-stack:** the spec holds the IPv4 ranges. The infrastructure actuator reports the IPv6 ranges in `Infrastructure.status.networking`, and Gardener copies them into `shoot.status.networking`. Once reported, the IPv6 ranges are taken from the existing status on every reconcile, so changing the controller config only affects new shoots.
 
-The IPv6 ranges are set in the controller config (`ipv6.podsCIDR`, `ipv6.servicesCIDR`) for the infrastructure controller, and through `DEFAULTER_*` environment variables for the admission mutator, like the existing IPv4 defaults.
+The IPv6 ranges of dual-stack shoots are set in the controller config (`ipv6.podsCIDR`, `ipv6.servicesCIDR`) of the infrastructure controller, which rejects invalid values. The ranges of IPv6-only shoots are set by the admission mutator through `DEFAULTER_PODSCIDRIPV6` and `DEFAULTER_SERVICESCIDRIPV6` (`defaulter.podsCIDRIPv6` and `defaulter.servicesCIDRIPv6` in the admission chart), like the existing IPv4 defaults. Both default to the same ranges.
 
 Routable IPv6 pod and service ranges allocated from metal-api could be added later as an opt-in.
 
@@ -161,6 +161,7 @@ These are outside this repository. A partition should only enable IPv6 in its `i
 - **metal-ccm:** LoadBalancer IPs per family from a dual-stack external network.
 - **metallb:** IPv6 BGP peering and IPv6 address pools.
 - **duros:** storage endpoints reachable over IPv6.
+- **Seed and shoot apiserver:** IPv6-only nodes can only reach the shoot's kube-apiserver and the VPN if they are reachable over IPv6, or through NAT64 and DNS64 on the firewall.
 
 ## Out of scope
 

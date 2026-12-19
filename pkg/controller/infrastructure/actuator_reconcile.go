@@ -15,6 +15,7 @@ import (
 	metalclient "github.com/metal-stack/gardener-extension-provider-metal/pkg/metal/client"
 
 	fcmv2 "github.com/metal-stack/firewall-controller-manager/api/v2"
+	confighelper "github.com/metal-stack/gardener-extension-provider-metal/pkg/apis/config/helper"
 	metalapi "github.com/metal-stack/gardener-extension-provider-metal/pkg/apis/metal"
 	"github.com/metal-stack/gardener-extension-provider-metal/pkg/apis/metal/helper"
 	metalgo "github.com/metal-stack/metal-go"
@@ -22,6 +23,7 @@ import (
 	"github.com/metal-stack/metal-go/api/models"
 
 	extensionscontroller "github.com/gardener/gardener/extensions/pkg/controller"
+	gardencorev1beta1 "github.com/gardener/gardener/pkg/apis/core/v1beta1"
 	"github.com/gardener/gardener/pkg/controllerutils/reconciler"
 	"github.com/gardener/gardener/pkg/utils/gardener"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -75,6 +77,12 @@ func (a *actuator) Reconcile(ctx context.Context, logger logr.Logger, infrastruc
 		mclient:              mclient,
 		clusterID:            string(cluster.Shoot.GetUID()),
 	}
+	if !gardencorev1beta1.IsIPv4SingleStack(helper.ShootIPFamilies(cluster)) {
+		if err := confighelper.ValidateIPv6Configuration(a.controllerConfig); err != nil {
+			return err
+		}
+	}
+
 	if err := checkFirewallNetworkIPFamilies(ctx, networkReconciler); err != nil {
 		return &reconciler.RequeueAfterError{
 			Cause:        err,

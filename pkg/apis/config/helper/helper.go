@@ -2,6 +2,7 @@ package helper
 
 import (
 	"fmt"
+	"net/netip"
 
 	"github.com/metal-stack/gardener-extension-provider-metal/pkg/apis/config"
 )
@@ -40,4 +41,18 @@ func IPv6ServicesCIDR(c config.ControllerConfiguration) string {
 		return *c.IPv6.ServicesCIDR
 	}
 	return DefaultIPv6ServicesCIDR
+}
+
+// ValidateIPv6Configuration checks that the configured IPv6 networks of shoots are valid IPv6 prefixes.
+func ValidateIPv6Configuration(c config.ControllerConfiguration) error {
+	for name, cidr := range map[string]string{"podsCIDR": IPv6PodsCIDR(c), "servicesCIDR": IPv6ServicesCIDR(c)} {
+		prefix, err := netip.ParsePrefix(cidr)
+		if err != nil {
+			return fmt.Errorf("invalid ipv6.%s %q in controller configuration: %w", name, cidr, err)
+		}
+		if !prefix.Addr().Is6() || prefix.Addr().Is4In6() {
+			return fmt.Errorf("ipv6.%s %q in controller configuration is not an IPv6 prefix", name, cidr)
+		}
+	}
+	return nil
 }

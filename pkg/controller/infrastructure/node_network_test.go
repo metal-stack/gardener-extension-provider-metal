@@ -307,3 +307,28 @@ func allocateWithFamily(family string) any {
 		return params.Body != nil && params.Body.Addressfamily == family
 	})
 }
+
+func Test_networkingStatus_IPv6Only(t *testing.T) {
+	cluster := &extensionscontroller.Cluster{
+		Shoot: &gardencorev1beta1.Shoot{
+			Spec: gardencorev1beta1.ShootSpec{
+				Networking: &gardencorev1beta1.Networking{
+					IPFamilies: []gardencorev1beta1.IPFamily{gardencorev1beta1.IPFamilyIPv6},
+					Pods:       new("fd00:10:240::/48"),
+					Services:   new("fd00:10:248::/112"),
+				},
+			},
+		},
+	}
+
+	got := networkingStatus([]string{"2001:db8::/64"}, cluster, nil, config.ControllerConfiguration{})
+
+	want := &extensionsv1alpha1.InfrastructureStatusNetworking{
+		Nodes:    []string{"2001:db8::/64"},
+		Pods:     []string{"fd00:10:240::/48"},
+		Services: []string{"fd00:10:248::/112"},
+	}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("diff (+got -want):\n %s", diff)
+	}
+}

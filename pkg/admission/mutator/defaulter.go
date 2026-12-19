@@ -97,14 +97,19 @@ func (d *defaulter) defaultNetworking(shoot *gardenv1beta1.Shoot) error {
 		shoot.Spec.Networking.Type = new(d.c.networkType())
 	}
 
-	if hasIPv4(shoot) {
-		if shoot.Spec.Networking.Pods == nil {
-			shoot.Spec.Networking.Pods = new(d.c.podsCIDR())
-		}
+	// the spec holds the networks of the primary ip family, the secondary ip family of dual-stack shoots
+	// is reported by the infrastructure controller
+	podsCIDR, servicesCIDR := d.c.podsCIDR(), d.c.servicesCIDR()
+	if !hasIPv4(shoot) {
+		podsCIDR, servicesCIDR = d.c.podsCIDRIPv6(), d.c.servicesCIDRIPv6()
+	}
 
-		if shoot.Spec.Networking.Services == nil {
-			shoot.Spec.Networking.Services = new(d.c.servicesCIDR())
-		}
+	if shoot.Spec.Networking.Pods == nil {
+		shoot.Spec.Networking.Pods = new(podsCIDR)
+	}
+
+	if shoot.Spec.Networking.Services == nil {
+		shoot.Spec.Networking.Services = new(servicesCIDR)
 	}
 
 	// we only default networking config if there is no provider config given
@@ -147,12 +152,14 @@ func (d *defaulter) defaultCalicoConfig(shoot *gardenv1beta1.Shoot) error {
 		networkConfig.Backend = new(d.c.calicoBackend())
 	}
 
-	if networkConfig.IPv4 == nil {
-		networkConfig.IPv4 = &calicoextensionv1alpha1.IPv4{}
-	}
+	if hasIPv4(shoot) {
+		if networkConfig.IPv4 == nil {
+			networkConfig.IPv4 = &calicoextensionv1alpha1.IPv4{}
+		}
 
-	if networkConfig.IPv4.Mode == nil {
-		networkConfig.IPv4.Mode = new(d.c.calicoPoolMode())
+		if networkConfig.IPv4.Mode == nil {
+			networkConfig.IPv4.Mode = new(d.c.calicoPoolMode())
+		}
 	}
 
 	if hasIPv6(shoot) {
@@ -222,7 +229,7 @@ func (d *defaulter) defaultCiliumConfig(shoot *gardenv1beta1.Shoot) error {
 		}
 	}
 
-	if networkConfig.IPv4NativeRoutingCIDREnabled == nil {
+	if hasIPv4(shoot) && networkConfig.IPv4NativeRoutingCIDREnabled == nil {
 		networkConfig.IPv4NativeRoutingCIDREnabled = new(d.c.ciliumIPv4NativeRoutingCIDREnabled())
 	}
 
