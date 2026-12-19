@@ -4,4 +4,5 @@ metadata:
   name: shoot-info-node-cidr
   namespace: kube-system
 data:
-  node-cidr: {{ .Values.nodeCIDR }}
+  node-cidr: {{ first .Values.nodeCIDRs | quote }}
+  node-cidrs: {{ join "," .Values.nodeCIDRs | quote }}

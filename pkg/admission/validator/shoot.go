@@ -165,6 +165,10 @@ func (s *shoot) validateShootUpdate(ctx context.Context, oldShoot, shoot *core.S
 		}
 	}
 
+	if errList := metalvalidation.ValidateNetworkingUpdate(oldShoot.Spec.Networking, shoot.Spec.Networking, field.NewPath("spec", "networking")); len(errList) != 0 {
+		return errList.ToAggregate()
+	}
+
 	if shoot.Annotations[tag.ClusterTenant] != oldShoot.Annotations[tag.ClusterTenant] {
 		return field.Forbidden(field.NewPath("metadata", "annotations"), "tenant annotation of a shoot is immutable")
 	}
@@ -206,6 +210,15 @@ func (s *shoot) validateAgainstCloudProfile(ctx context.Context, shoot *core.Sho
 	}
 
 	if errList := metalvalidation.ValidateInfrastructureConfigAgainstCloudProfile(infraConfig, shoot, cloudProfile, cloudProfileConfig, fldPath); len(errList) != 0 {
+		return errList.ToAggregate()
+	}
+
+	_, partition, err := helper.FindMetalControlPlane(cloudProfileConfig, infraConfig.PartitionID)
+	if err != nil {
+		return err
+	}
+
+	if errList := metalvalidation.ValidateNetworkingCreation(shoot.Spec.Networking, partition, field.NewPath("spec", "networking")); len(errList) != 0 {
 		return errList.ToAggregate()
 	}
 

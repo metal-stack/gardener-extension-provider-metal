@@ -45,6 +45,17 @@ type ControllerConfiguration struct {
 
 	// NetworkPolicies contains extra configuration for network policies
 	NetworkPolicies *NetworkPolicies
+
+	// IPv6 contains the configuration for shoots using IPv6.
+	IPv6 *IPv6Configuration
+}
+
+// IPv6Configuration contains the configuration for shoots using IPv6.
+type IPv6Configuration struct {
+	// PodsCIDR is the IPv6 pod network of shoots. Defaults to fd00:10:240::/48.
+	PodsCIDR *string
+	// ServicesCIDR is the IPv6 service network of shoots. Defaults to fd00:10:248::/112.
+	ServicesCIDR *string
 }
 
 // MachineImage is a mapping from logical names and versions to GCP-specific identifiers.

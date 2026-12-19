@@ -10,6 +10,7 @@
 package v1alpha1
 
 import (
+	v1beta1 "github.com/gardener/gardener/pkg/apis/core/v1beta1"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	runtime "k8s.io/apimachinery/pkg/runtime"
 )
@@ -360,6 +361,11 @@ func (in *InfrastructureStatus) DeepCopyInto(out *InfrastructureStatus) {
 	*out = *in
 	out.TypeMeta = in.TypeMeta
 	out.Firewall = in.Firewall
+	if in.NetworkID != nil {
+		in, out := &in.NetworkID, &out.NetworkID
+		*out = new(string)
+		**out = **in
+	}
 	return
 }
 
@@ -495,6 +501,11 @@ func (in *Partition) DeepCopyInto(out *Partition) {
 		in, out := &in.NetworkIsolation, &out.NetworkIsolation
 		*out = new(NetworkIsolation)
 		(*in).DeepCopyInto(*out)
+	}
+	if in.IPFamilies != nil {
+		in, out := &in.IPFamilies, &out.IPFamilies
+		*out = make([]v1beta1.IPFamily, len(*in))
+		copy(*out, *in)
 	}
 	return
 }

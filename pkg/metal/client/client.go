@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	extensionscontroller "github.com/gardener/gardener/extensions/pkg/controller"
+	extensionsv1alpha1 "github.com/gardener/gardener/pkg/apis/extensions/v1alpha1"
+	"github.com/metal-stack/gardener-extension-provider-metal/pkg/apis/metal/helper"
 	"github.com/metal-stack/gardener-extension-provider-metal/pkg/metal"
 	metalgo "github.com/metal-stack/metal-go"
 	"github.com/metal-stack/metal-go/api/client/firewall"
@@ -158,4 +160,34 @@ func FindClusterFirewalls(ctx context.Context, client metalgo.Client, clusterTag
 	}
 
 	return resp.Payload, nil
+}
+
+// GetPrivateNetworkID returns the ID of the shoot's private node network.
+// It uses the network ID from the infrastructure status and falls back to searching the network by its node cidr
+// for infrastructures that were reconciled before the network ID was stored.
+func GetPrivateNetworkID(ctx context.Context, client metalgo.Client, projectID string, infrastructure *extensionsv1alpha1.Infrastructure, cluster *extensionscontroller.Cluster) (string, error) {
+	status, err := helper.InfrastructureStatusFromInfrastructure(infrastructure)
+	if err != nil {
+		return "", err
+	}
+
+	if status.NetworkID != nil && *status.NetworkID != "" {
+		return *status.NetworkID, nil
+	}
+
+	nodeCIDR, err := helper.GetNodeCIDR(infrastructure, cluster)
+	if err != nil {
+		return "", err
+	}
+
+	privateNetwork, err := GetPrivateNetworkFromNodeNetwork(ctx, client, projectID, nodeCIDR)
+	if err != nil {
+		return "", err
+	}
+
+	if privateNetwork.ID == nil {
+		return "", fmt.Errorf("private network id is nil")
+	}
+
+	return *privateNetwork.ID, nil
 }

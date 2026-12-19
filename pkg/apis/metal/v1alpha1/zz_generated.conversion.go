@@ -12,6 +12,7 @@ package v1alpha1
 import (
 	unsafe "unsafe"
 
+	v1beta1 "github.com/gardener/gardener/pkg/apis/core/v1beta1"
 	metal "github.com/metal-stack/gardener-extension-provider-metal/pkg/apis/metal"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	conversion "k8s.io/apimachinery/pkg/conversion"
@@ -536,6 +537,7 @@ func autoConvert_v1alpha1_InfrastructureStatus_To_metal_InfrastructureStatus(in 
 	if err := Convert_v1alpha1_FirewallStatus_To_metal_FirewallStatus(&in.Firewall, &out.Firewall, s); err != nil {
 		return err
 	}
+	out.NetworkID = (*string)(unsafe.Pointer(in.NetworkID))
 	return nil
 }
 
@@ -548,6 +550,7 @@ func autoConvert_metal_InfrastructureStatus_To_v1alpha1_InfrastructureStatus(in 
 	if err := Convert_metal_FirewallStatus_To_v1alpha1_FirewallStatus(&in.Firewall, &out.Firewall, s); err != nil {
 		return err
 	}
+	out.NetworkID = (*string)(unsafe.Pointer(in.NetworkID))
 	return nil
 }
 
@@ -667,6 +670,7 @@ func Convert_metal_NftablesExporter_To_v1alpha1_NftablesExporter(in *metal.Nftab
 func autoConvert_v1alpha1_Partition_To_metal_Partition(in *Partition, out *metal.Partition, s conversion.Scope) error {
 	out.FirewallTypes = *(*[]string)(unsafe.Pointer(&in.FirewallTypes))
 	out.NetworkIsolation = (*metal.NetworkIsolation)(unsafe.Pointer(in.NetworkIsolation))
+	out.IPFamilies = *(*[]v1beta1.IPFamily)(unsafe.Pointer(&in.IPFamilies))
 	return nil
 }
 
@@ -678,6 +682,7 @@ func Convert_v1alpha1_Partition_To_metal_Partition(in *Partition, out *metal.Par
 func autoConvert_metal_Partition_To_v1alpha1_Partition(in *metal.Partition, out *Partition, s conversion.Scope) error {
 	out.FirewallTypes = *(*[]string)(unsafe.Pointer(&in.FirewallTypes))
 	out.NetworkIsolation = (*NetworkIsolation)(unsafe.Pointer(in.NetworkIsolation))
+	out.IPFamilies = *(*[]v1beta1.IPFamily)(unsafe.Pointer(&in.IPFamilies))
 	return nil
 }
 

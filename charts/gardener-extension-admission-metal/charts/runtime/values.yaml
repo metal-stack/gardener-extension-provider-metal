@@ -23,8 +23,12 @@ defaulter:
   allowedPrivilegedContainers:
   maxPods:
   nodeCIDRMaskSize:
+  nodeCIDRMaskSizeIPv6:
   podsCIDR:
   servicesCIDR:
+  # networks of IPv6-only shoots, dual-stack shoots use ipv6.podsCIDR and ipv6.servicesCIDR of the provider controller configuration
+  podsCIDRIPv6:
+  servicesCIDRIPv6:
   networkType:
   calicoBackend:
   calicoKubeProxyEnabled:

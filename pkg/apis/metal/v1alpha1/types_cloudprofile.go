@@ -1,6 +1,7 @@
 package v1alpha1
 
 import (
+	gardencorev1beta1 "github.com/gardener/gardener/pkg/apis/core/v1beta1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
@@ -75,6 +76,11 @@ type Partition struct {
 
 	// NetworkIsolation if given allows the creation of shoot clusters which have network restrictions activated.
 	NetworkIsolation *NetworkIsolation `json:"networkIsolation,omitempty"`
+
+	// IPFamilies is the list of IP families that shoots in this partition may use.
+	// If empty, only IPv4 is allowed.
+	// +optional
+	IPFamilies []gardencorev1beta1.IPFamily `json:"ipFamilies,omitempty"`
 }
 
 // NetworkIsolation defines configuration for restricted or forbidden clusters.

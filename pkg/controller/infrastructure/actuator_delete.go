@@ -2,7 +2,9 @@ package infrastructure
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net/http"
 	"time"
 
 	"github.com/go-logr/logr"
@@ -140,21 +142,39 @@ func (a *actuator) releaseNetworkResources(d *networkDeleter) error {
 		}
 	}
 
-	nodeCIDR, err := helper.GetNodeCIDR(d.infrastructure, d.cluster)
+	status, err := helper.InfrastructureStatusFromInfrastructure(d.infrastructure)
 	if err != nil {
-		return fmt.Errorf("unable to cleanup private networks as the node cidr is not defined: %w", err)
-	}
-
-	privateNetworks, err := metalclient.GetPrivateNetworksFromNodeNetwork(d.ctx, d.mclient, d.infrastructureConfig.ProjectID, nodeCIDR)
-	if err != nil {
-		d.logger.Error(err, "failed to query private network", "infrastructure", d.infrastructure.Name, "nodeCIDR", nodeCIDR)
 		return err
 	}
 
-	for _, privateNetwork := range privateNetworks {
-		_, err := d.mclient.Network().FreeNetwork(network.NewFreeNetworkParams().WithID(*privateNetwork.ID).WithContext(d.ctx), nil)
+	var privateNetworkIDs []string
+	if status.NetworkID != nil && *status.NetworkID != "" {
+		privateNetworkIDs = append(privateNetworkIDs, *status.NetworkID)
+	} else {
+		nodeCIDR, err := helper.GetNodeCIDR(d.infrastructure, d.cluster)
 		if err != nil {
-			d.logger.Error(err, "failed to release private network", "infrastructure", d.infrastructure.Name, "networkID", *privateNetwork.ID)
+			return fmt.Errorf("unable to cleanup private networks as the node cidr is not defined: %w", err)
+		}
+
+		privateNetworks, err := metalclient.GetPrivateNetworksFromNodeNetwork(d.ctx, d.mclient, d.infrastructureConfig.ProjectID, nodeCIDR)
+		if err != nil {
+			d.logger.Error(err, "failed to query private network", "infrastructure", d.infrastructure.Name, "nodeCIDR", nodeCIDR)
+			return err
+		}
+
+		for _, privateNetwork := range privateNetworks {
+			privateNetworkIDs = append(privateNetworkIDs, *privateNetwork.ID)
+		}
+	}
+
+	for _, id := range privateNetworkIDs {
+		_, err := d.mclient.Network().FreeNetwork(network.NewFreeNetworkParams().WithID(id).WithContext(d.ctx), nil)
+		if err != nil {
+			var freeErr *network.FreeNetworkDefault
+			if errors.As(err, &freeErr) && freeErr.IsCode(http.StatusNotFound) {
+				continue
+			}
+			d.logger.Error(err, "failed to release private network", "infrastructure", d.infrastructure.Name, "networkID", id)
 			return err
 		}
 	}

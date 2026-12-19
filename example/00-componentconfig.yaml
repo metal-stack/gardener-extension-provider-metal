@@ -12,3 +12,6 @@ etcd:
   backup:
     schedule: "0 */24 * * *"
   isEvictionAllowed: true
+ipv6:
+  podsCIDR: fd00:10:240::/48
+  servicesCIDR: fd00:10:248::/112

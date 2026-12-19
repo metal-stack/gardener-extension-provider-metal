@@ -2,6 +2,7 @@ package mutator
 
 import (
 	"errors"
+	"slices"
 	"sort"
 	"strings"
 
@@ -31,8 +32,12 @@ func (d *defaulter) defaultShoot(shoot *gardenv1beta1.Shoot) error {
 		shoot.Spec.Kubernetes.KubeControllerManager = &gardenv1beta1.KubeControllerManagerConfig{}
 	}
 
-	if shoot.Spec.Kubernetes.KubeControllerManager.NodeCIDRMaskSize == nil {
+	if hasIPv4(shoot) && shoot.Spec.Kubernetes.KubeControllerManager.NodeCIDRMaskSize == nil {
 		shoot.Spec.Kubernetes.KubeControllerManager.NodeCIDRMaskSize = new(d.c.nodeCIDRMaskSize())
+	}
+
+	if hasIPv6(shoot) && shoot.Spec.Kubernetes.KubeControllerManager.NodeCIDRMaskSizeIPv6 == nil {
+		shoot.Spec.Kubernetes.KubeControllerManager.NodeCIDRMaskSizeIPv6 = new(d.c.nodeCIDRMaskSizeIPv6())
 	}
 
 	if shoot.Spec.Kubernetes.Kubelet == nil {
@@ -92,12 +97,19 @@ func (d *defaulter) defaultNetworking(shoot *gardenv1beta1.Shoot) error {
 		shoot.Spec.Networking.Type = new(d.c.networkType())
 	}
 
+	// the spec holds the networks of the primary ip family, the secondary ip family of dual-stack shoots
+	// is reported by the infrastructure controller
+	podsCIDR, servicesCIDR := d.c.podsCIDR(), d.c.servicesCIDR()
+	if !hasIPv4(shoot) {
+		podsCIDR, servicesCIDR = d.c.podsCIDRIPv6(), d.c.servicesCIDRIPv6()
+	}
+
 	if shoot.Spec.Networking.Pods == nil {
-		shoot.Spec.Networking.Pods = new(d.c.podsCIDR())
+		shoot.Spec.Networking.Pods = new(podsCIDR)
 	}
 
 	if shoot.Spec.Networking.Services == nil {
-		shoot.Spec.Networking.Services = new(d.c.servicesCIDR())
+		shoot.Spec.Networking.Services = new(servicesCIDR)
 	}
 
 	// we only default networking config if there is no provider config given
@@ -140,12 +152,29 @@ func (d *defaulter) defaultCalicoConfig(shoot *gardenv1beta1.Shoot) error {
 		networkConfig.Backend = new(d.c.calicoBackend())
 	}
 
-	if networkConfig.IPv4 == nil {
-		networkConfig.IPv4 = &calicoextensionv1alpha1.IPv4{}
+	if hasIPv4(shoot) {
+		if networkConfig.IPv4 == nil {
+			networkConfig.IPv4 = &calicoextensionv1alpha1.IPv4{}
+		}
+
+		if networkConfig.IPv4.Mode == nil {
+			networkConfig.IPv4.Mode = new(d.c.calicoPoolMode())
+		}
 	}
 
-	if networkConfig.IPv4.Mode == nil {
-		networkConfig.IPv4.Mode = new(d.c.calicoPoolMode())
+	if hasIPv6(shoot) {
+		if networkConfig.IPv6 == nil {
+			networkConfig.IPv6 = &calicoextensionv1alpha1.IPv6{}
+		}
+
+		if networkConfig.IPv6.Mode == nil {
+			networkConfig.IPv6.Mode = new(d.c.calicoPoolMode())
+		}
+
+		// pods use unique local addresses, which must be masqueraded when leaving the node
+		if networkConfig.IPv6.SourceNATEnabled == nil {
+			networkConfig.IPv6.SourceNATEnabled = new(true)
+		}
 	}
 
 	if networkConfig.Typha == nil {
@@ -200,8 +229,19 @@ func (d *defaulter) defaultCiliumConfig(shoot *gardenv1beta1.Shoot) error {
 		}
 	}
 
-	if networkConfig.IPv4NativeRoutingCIDREnabled == nil {
+	if hasIPv4(shoot) && networkConfig.IPv4NativeRoutingCIDREnabled == nil {
 		networkConfig.IPv4NativeRoutingCIDREnabled = new(d.c.ciliumIPv4NativeRoutingCIDREnabled())
+	}
+
+	if hasIPv6(shoot) {
+		if networkConfig.IPv6NativeRoutingCIDREnabled == nil {
+			networkConfig.IPv6NativeRoutingCIDREnabled = new(d.c.ciliumIPv4NativeRoutingCIDREnabled())
+		}
+
+		// pods use unique local addresses, which must be masqueraded when leaving the node
+		if networkConfig.EnableIPv6Masquerade == nil {
+			networkConfig.EnableIPv6Masquerade = new(true)
+		}
 	}
 
 	if networkConfig.LoadBalancingMode == nil {
@@ -258,4 +298,21 @@ func getOsAndSemverFromImage(id string) (string, *semver.Version, error) {
 		return "", nil, err
 	}
 	return os, v, nil
+}
+
+// hasIPv4 returns true if the shoot uses IPv4, either single-stack or dual-stack.
+// Shoots without ip families are treated as IPv4 single-stack.
+func hasIPv4(shoot *gardenv1beta1.Shoot) bool {
+	if shoot.Spec.Networking == nil || len(shoot.Spec.Networking.IPFamilies) == 0 {
+		return true
+	}
+	return slices.Contains(shoot.Spec.Networking.IPFamilies, gardenv1beta1.IPFamilyIPv4)
+}
+
+// hasIPv6 returns true if the shoot uses IPv6, either single-stack or dual-stack.
+func hasIPv6(shoot *gardenv1beta1.Shoot) bool {
+	if shoot.Spec.Networking == nil {
+		return false
+	}
+	return slices.Contains(shoot.Spec.Networking.IPFamilies, gardenv1beta1.IPFamilyIPv6)
 }

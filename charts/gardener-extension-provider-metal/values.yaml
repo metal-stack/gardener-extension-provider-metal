@@ -78,6 +78,10 @@ config:
       namespace: ingress-nginx
       podSelector:
         app.kubernetes.io/name: ingress-nginx
+  # ipv6 networks of shoots using IPv6, defaults to podsCIDR fd00:10:240::/48 and servicesCIDR fd00:10:248::/112
+  ipv6: {}
+  #   podsCIDR: fd00:10:240::/48
+  #   servicesCIDR: fd00:10:248::/112
 
 gardener:
   seed:

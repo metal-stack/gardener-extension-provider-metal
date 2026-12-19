@@ -830,8 +830,10 @@ spec:
         - port: 179
           protocol: TCP
       to:
+{{- range .Values.nodeCIDRs }}
         - ipBlock:
-            cidr: {{ .Values.nodeCIDR }}
+            cidr: {{ . }}
+{{- end }}
     - ports:
         - protocol: TCP
           port: 7946
@@ -849,8 +851,10 @@ spec:
         - port: 179
           protocol: TCP
       from:
+{{- range .Values.nodeCIDRs }}
         - ipBlock:
-            cidr: {{ .Values.nodeCIDR }}
+            cidr: {{ . }}
+{{- end }}
     - ports:
         - protocol: TCP
           port: 7946
