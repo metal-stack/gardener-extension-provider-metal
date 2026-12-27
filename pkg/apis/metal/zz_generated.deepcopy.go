@@ -249,6 +249,11 @@ func (in *Firewall) DeepCopyInto(out *Firewall) {
 		*out = new(v1.Duration)
 		**out = **in
 	}
+	if in.Replicas != nil {
+		in, out := &in.Replicas, &out.Replicas
+		*out = new(int)
+		**out = **in
+	}
 	return
 }
 

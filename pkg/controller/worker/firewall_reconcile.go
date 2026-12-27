@@ -18,6 +18,7 @@ import (
 	"github.com/metal-stack/metal-lib/pkg/tag"
 	admissionregistrationv1 "k8s.io/api/admissionregistration/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 )
@@ -114,7 +115,7 @@ func (a *actuator) ensureFirewallDeployment(ctx context.Context, log logr.Logger
 
 		_ = controllerutil.AddFinalizer(deploy, fcmv2.FinalizerName)
 
-		deploy.Spec.Replicas = 1
+		deploy.Spec.Replicas = ptr.Deref(d.infrastructureConfig.Firewall.Replicas, 1)
 		deploy.Spec.AutoUpdate.MachineImage = d.infrastructureConfig.Firewall.AutoUpdateMachineImage
 
 		// we explicitly set the selector as otherwise firewall migration does not match, which should be prevented

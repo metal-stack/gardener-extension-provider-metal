@@ -14,6 +14,9 @@ import (
 	"github.com/metal-stack/gardener-extension-provider-metal/pkg/apis/metal/helper"
 )
 
+// maxFirewallReplicas allows an active and a standby firewall. Further standbys do not make failovers any better.
+const maxFirewallReplicas = 2
+
 // ValidateInfrastructureConfigAgainstCloudProfile validates the given `InfrastructureConfig` against the given `CloudProfile`.
 func ValidateInfrastructureConfigAgainstCloudProfile(infra *apismetal.InfrastructureConfig, shoot *core.Shoot, cloudProfile *gardencorev1beta1.CloudProfile, cloudProfileConfig *apismetal.CloudProfileConfig, fldPath *field.Path) field.ErrorList {
 	allErrs := field.ErrorList{}
@@ -102,6 +105,9 @@ func ValidateInfrastructureConfig(infra *apismetal.InfrastructureConfig) field.E
 	}
 	if infra.Firewall.Size == "" {
 		allErrs = append(allErrs, field.Required(firewallPath.Child("size"), "firewall size must be specified"))
+	}
+	if r := infra.Firewall.Replicas; r != nil && (*r < 1 || *r > maxFirewallReplicas) {
+		allErrs = append(allErrs, field.Invalid(firewallPath.Child("replicas"), *r, fmt.Sprintf("must be between 1 and %d", maxFirewallReplicas)))
 	}
 
 	availableNetworks := sets.NewString()

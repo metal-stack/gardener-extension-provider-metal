@@ -4,6 +4,7 @@ import (
 	"github.com/gardener/gardener/pkg/apis/core"
 	gardencorev1beta1 "github.com/gardener/gardener/pkg/apis/core/v1beta1"
 	"k8s.io/apimachinery/pkg/util/validation/field"
+	"k8s.io/utils/ptr"
 
 	apismetal "github.com/metal-stack/gardener-extension-provider-metal/pkg/apis/metal"
 	. "github.com/metal-stack/gardener-extension-provider-metal/pkg/apis/metal/validation"
@@ -156,6 +157,25 @@ var _ = Describe("InfrastructureConfig validation", func() {
 					"Field":  Equal("firewall.size"),
 					"Detail": Equal("firewall size must be specified"),
 				}))))
+			})
+
+			It("should allow a standby firewall", func() {
+				infrastructureConfig.Firewall.Replicas = ptr.To(2)
+
+				Expect(ValidateInfrastructureConfig(infrastructureConfig)).To(BeEmpty())
+			})
+
+			It("should forbid invalid amounts of firewall replicas", func() {
+				for _, replicas := range []int{-1, 0, 3} {
+					infrastructureConfig.Firewall.Replicas = &replicas
+
+					errorList := ValidateInfrastructureConfig(infrastructureConfig)
+
+					Expect(errorList).To(ConsistOf(PointTo(MatchFields(IgnoreExtras, Fields{
+						"Type":  Equal(field.ErrorTypeInvalid),
+						"Field": Equal("firewall.replicas"),
+					}))))
+				}
 			})
 
 			It("should forbid empty network", func() {
