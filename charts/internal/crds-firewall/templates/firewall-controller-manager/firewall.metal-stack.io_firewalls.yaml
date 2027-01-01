@@ -68,6 +68,12 @@ spec:
             type: string
           metadata:
             type: object
+          replicas:
+            description: |-
+              Replicas is the amount of firewalls that the firewall set of this firewall should have.
+              With more than one, the firewall-controller preserves the source ports of connections with a static egress ip, such
+              that they survive a failover. This field is orchestrated by the set controller.
+            type: integer
           spec:
             description: Spec contains the firewall specification.
             properties:

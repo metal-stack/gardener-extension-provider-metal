@@ -16,7 +16,7 @@ require (
 	github.com/go-openapi/strfmt v0.27.3
 	github.com/google/go-cmp v0.7.0
 	github.com/metal-stack/duros-controller v0.12.2
-	github.com/metal-stack/firewall-controller-manager v0.6.3-0.20270101220045-74d3927aba6e
+	github.com/metal-stack/firewall-controller-manager v0.6.3-0.20270101221333-0e070d2edbb1
 	github.com/metal-stack/firewall-controller/v2 v2.5.0
 	github.com/metal-stack/metal-go v0.45.0
 	github.com/metal-stack/metal-lib v0.26.3
