@@ -219,6 +219,36 @@ var _ = Describe("InfrastructureConfig validation", func() {
 			Expect(ValidateInfrastructureConfigUpdate(infrastructureConfig, infrastructureConfig, cloudProfileConfig)).To(BeEmpty())
 		})
 
+		It("should only allow a standby firewall if the firewall-controller supports it", func() {
+			newInfrastructureConfig := infrastructureConfig.DeepCopy()
+			newInfrastructureConfig.Firewall.Replicas = ptr.To(2)
+			controlPlane := cloudProfileConfig.MetalControlPlanes["prod"]
+
+			for version, allowed := range map[string]bool{
+				"v1.0.1":      false,
+				"v2.6.1":      false,
+				"v2.7.0-rc.0": true,
+				"v2.7.0":      true,
+				"v3.0.0":      true,
+				"pr-239":      true,
+			} {
+				controlPlane.FirewallControllerVersions = []apismetal.FirewallControllerVersion{{Version: version}}
+				cloudProfileConfig.MetalControlPlanes["prod"] = controlPlane
+				newInfrastructureConfig.Firewall.ControllerVersion = version
+
+				errorList := ValidateInfrastructureConfigUpdate(infrastructureConfig, newInfrastructureConfig, cloudProfileConfig)
+				if allowed {
+					Expect(errorList).To(BeEmpty(), version)
+					continue
+				}
+
+				Expect(errorList).To(ConsistOf(PointTo(MatchFields(IgnoreExtras, Fields{
+					"Type":  Equal(field.ErrorTypeInvalid),
+					"Field": Equal("firewall.replicas"),
+				}))), version)
+			}
+		})
+
 		It("should not allow changing partition", func() {
 			newInfrastructureConfig := infrastructureConfig.DeepCopy()
 			newInfrastructureConfig.PartitionID = "unknown"

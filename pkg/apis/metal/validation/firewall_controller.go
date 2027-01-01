@@ -13,6 +13,28 @@ const (
 	FirewallControllerVersionAuto = "auto"
 )
 
+// minStandbyFirewallControllerVersion is the first version that supports the distance between firewalls, including its
+// pre-releases. Older ones let both firewalls attract the traffic, which breaks the connections of the cluster.
+//
+// TODO: adapt this to the actual version when https://github.com/metal-stack/firewall-controller/pull/239 is released
+var minStandbyFirewallControllerVersion = semver.MustParse("v2.7.0-0")
+
+// validateStandbySupport returns an error if the firewall-controller does not support a standby firewall.
+// Versions that are no semantic versions are accepted, because they are only used for development.
+func validateStandbySupport(version *apismetal.FirewallControllerVersion) error {
+	v, err := semver.NewVersion(version.Version)
+	if err != nil {
+		return nil //nolint:nilerr
+	}
+
+	if v.LessThan(minStandbyFirewallControllerVersion) {
+		return fmt.Errorf("more than one firewall requires at least firewall-controller v%d.%d.%d, but the version is %s",
+			minStandbyFirewallControllerVersion.Major(), minStandbyFirewallControllerVersion.Minor(), minStandbyFirewallControllerVersion.Patch(), version.Version)
+	}
+
+	return nil
+}
+
 func ValidateFirewallControllerVersion(availableVersions []apismetal.FirewallControllerVersion, specVersion string) (*apismetal.FirewallControllerVersion, error) {
 	// If auto or "" is specified in the shoot spec, take the latest available version
 	if specVersion == FirewallControllerVersionAuto || specVersion == "" {

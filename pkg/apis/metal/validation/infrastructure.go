@@ -62,11 +62,16 @@ func ValidateInfrastructureConfigAgainstCloudProfile(infra *apismetal.Infrastruc
 	)
 
 	// Check if firewall-controller version is allowed
-	if _, err := ValidateFirewallControllerVersion(
+	fwcv, err := ValidateFirewallControllerVersion(
 		availableFirewallControllerVersions,
 		infra.Firewall.ControllerVersion,
-	); err != nil {
+	)
+	if err != nil {
 		allErrs = append(allErrs, field.Required(field.NewPath("controllerVersion"), err.Error()))
+	} else if r := infra.Firewall.Replicas; r != nil && *r > 1 {
+		if err := validateStandbySupport(fwcv); err != nil {
+			allErrs = append(allErrs, field.Invalid(firewallPath.Child("replicas"), *r, err.Error()))
+		}
 	}
 
 	return allErrs
@@ -191,11 +196,16 @@ func ValidateInfrastructureConfigUpdate(oldConfig, newConfig *apismetal.Infrastr
 	)
 
 	// Check if firewall-controller version is allowed
-	if _, err := ValidateFirewallControllerVersion(
+	fwcv, err := ValidateFirewallControllerVersion(
 		availableFirewallControllerVersions,
 		newConfig.Firewall.ControllerVersion,
-	); err != nil {
+	)
+	if err != nil {
 		allErrs = append(allErrs, field.Required(field.NewPath("controllerVersion"), err.Error()))
+	} else if r := newConfig.Firewall.Replicas; r != nil && *r > 1 {
+		if err := validateStandbySupport(fwcv); err != nil {
+			allErrs = append(allErrs, field.Invalid(firewallPath.Child("replicas"), *r, err.Error()))
+		}
 	}
 
 	return allErrs
