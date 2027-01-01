@@ -6,6 +6,7 @@ import (
 	"net/url"
 
 	"github.com/gardener/gardener/pkg/apis/core"
+	fcmv2 "github.com/metal-stack/firewall-controller-manager/api/v2"
 	apismetal "github.com/metal-stack/gardener-extension-provider-metal/pkg/apis/metal"
 
 	"k8s.io/apimachinery/pkg/util/sets"
@@ -44,6 +45,10 @@ func ValidateCloudProfileConfig(cloudProfileConfig *apismetal.CloudProfileConfig
 		for partitionName, partition := range mcp.Partitions {
 			if !availableZones.Has(partitionName) {
 				allErrs = append(allErrs, field.Invalid(mcpField, partitionName, fmt.Sprintf("the control plane has a partition that is not a configured zone in any of the cloud profile regions: %v", availableZones.List())))
+			}
+
+			if step := partition.FirewallDistanceStep; step != nil && (*step < fcmv2.FirewallMinDistanceStep || *step > fcmv2.FirewallMaxDistanceStep) {
+				allErrs = append(allErrs, field.Invalid(mcpField.Child("partitions", partitionName, "firewallDistanceStep"), *step, fmt.Sprintf("must be between %d and %d", fcmv2.FirewallMinDistanceStep, fcmv2.FirewallMaxDistanceStep)))
 			}
 
 			if partition.NetworkIsolation == nil {

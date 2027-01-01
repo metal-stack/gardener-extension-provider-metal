@@ -496,6 +496,11 @@ func (in *Partition) DeepCopyInto(out *Partition) {
 		*out = make([]string, len(*in))
 		copy(*out, *in)
 	}
+	if in.FirewallDistanceStep != nil {
+		in, out := &in.FirewallDistanceStep, &out.FirewallDistanceStep
+		*out = new(byte)
+		**out = **in
+	}
 	if in.NetworkIsolation != nil {
 		in, out := &in.NetworkIsolation, &out.NetworkIsolation
 		*out = new(NetworkIsolation)

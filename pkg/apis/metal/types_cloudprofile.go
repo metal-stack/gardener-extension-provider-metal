@@ -67,6 +67,11 @@ type Partition struct {
 	// FirewallTypes is a list of available firewall machine types in this partition. When empty, allows all values.
 	FirewallTypes []string
 
+	// FirewallDistanceStep is the amount of hops by which the AS path of a standby firewall is extended per distance.
+	// It depends on where the firewalls of a cluster can be placed: 1 is sufficient within one rack, 5 for different racks
+	// and 9 for different pods that are connected by super-spines. Must be between 1 and 9, defaults to 5.
+	FirewallDistanceStep *uint8
+
 	// NetworkIsolation if given allows the creation of shoot clusters which have network restrictions activated.
 	// Will be taken into account if NetworkAccessRestricted or NetworkAccessForbidden is defined
 	NetworkIsolation *NetworkIsolation

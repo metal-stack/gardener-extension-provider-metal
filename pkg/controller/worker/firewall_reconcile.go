@@ -144,6 +144,7 @@ func (a *actuator) ensureFirewallDeployment(ctx context.Context, log logr.Logger
 		deploy.Spec.Template.Spec.RateLimits = mapRateLimits(d.infrastructureConfig.Firewall.RateLimits)
 		deploy.Spec.Template.Spec.InternalPrefixes = a.controllerConfig.FirewallInternalPrefixes
 		deploy.Spec.Template.Spec.EgressRules = mapEgressRules(d.infrastructureConfig.Firewall.EgressRules)
+		deploy.Spec.Template.Spec.DistanceStep = ptr.Deref(d.partition.FirewallDistanceStep, fcmv2.FirewallDefaultDistanceStep)
 		deploy.Spec.Template.Spec.ControllerVersion = fwcv.Version
 		deploy.Spec.Template.Spec.ControllerURL = fwcv.URL
 		deploy.Spec.Template.Spec.NftablesExporterVersion = d.mcp.NftablesExporter.Version
