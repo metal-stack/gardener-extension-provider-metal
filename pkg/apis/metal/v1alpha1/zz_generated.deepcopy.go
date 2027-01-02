@@ -249,6 +249,11 @@ func (in *Firewall) DeepCopyInto(out *Firewall) {
 		*out = new(v1.Duration)
 		**out = **in
 	}
+	if in.Replicas != nil {
+		in, out := &in.Replicas, &out.Replicas
+		*out = new(int)
+		**out = **in
+	}
 	return
 }
 
@@ -490,6 +495,11 @@ func (in *Partition) DeepCopyInto(out *Partition) {
 		in, out := &in.FirewallTypes, &out.FirewallTypes
 		*out = make([]string, len(*in))
 		copy(*out, *in)
+	}
+	if in.FirewallDistanceStep != nil {
+		in, out := &in.FirewallDistanceStep, &out.FirewallDistanceStep
+		*out = new(byte)
+		**out = **in
 	}
 	if in.NetworkIsolation != nil {
 		in, out := &in.NetworkIsolation, &out.NetworkIsolation

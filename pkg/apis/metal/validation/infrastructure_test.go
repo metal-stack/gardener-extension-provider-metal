@@ -4,6 +4,7 @@ import (
 	"github.com/gardener/gardener/pkg/apis/core"
 	gardencorev1beta1 "github.com/gardener/gardener/pkg/apis/core/v1beta1"
 	"k8s.io/apimachinery/pkg/util/validation/field"
+	"k8s.io/utils/ptr"
 
 	apismetal "github.com/metal-stack/gardener-extension-provider-metal/pkg/apis/metal"
 	. "github.com/metal-stack/gardener-extension-provider-metal/pkg/apis/metal/validation"
@@ -158,6 +159,25 @@ var _ = Describe("InfrastructureConfig validation", func() {
 				}))))
 			})
 
+			It("should allow a standby firewall", func() {
+				infrastructureConfig.Firewall.Replicas = ptr.To(2)
+
+				Expect(ValidateInfrastructureConfig(infrastructureConfig)).To(BeEmpty())
+			})
+
+			It("should forbid invalid amounts of firewall replicas", func() {
+				for _, replicas := range []int{-1, 0, 3} {
+					infrastructureConfig.Firewall.Replicas = &replicas
+
+					errorList := ValidateInfrastructureConfig(infrastructureConfig)
+
+					Expect(errorList).To(ConsistOf(PointTo(MatchFields(IgnoreExtras, Fields{
+						"Type":  Equal(field.ErrorTypeInvalid),
+						"Field": Equal("firewall.replicas"),
+					}))))
+				}
+			})
+
 			It("should forbid empty network", func() {
 				infrastructureConfig.Firewall.Networks = []string{"internet", ""}
 
@@ -197,6 +217,36 @@ var _ = Describe("InfrastructureConfig validation", func() {
 
 		It("should return no errors for an unchanged config", func() {
 			Expect(ValidateInfrastructureConfigUpdate(infrastructureConfig, infrastructureConfig, cloudProfileConfig)).To(BeEmpty())
+		})
+
+		It("should only allow a standby firewall if the firewall-controller supports it", func() {
+			newInfrastructureConfig := infrastructureConfig.DeepCopy()
+			newInfrastructureConfig.Firewall.Replicas = ptr.To(2)
+			controlPlane := cloudProfileConfig.MetalControlPlanes["prod"]
+
+			for version, allowed := range map[string]bool{
+				"v1.0.1":      false,
+				"v2.6.1":      false,
+				"v2.7.0-rc.0": true,
+				"v2.7.0":      true,
+				"v3.0.0":      true,
+				"pr-239":      true,
+			} {
+				controlPlane.FirewallControllerVersions = []apismetal.FirewallControllerVersion{{Version: version}}
+				cloudProfileConfig.MetalControlPlanes["prod"] = controlPlane
+				newInfrastructureConfig.Firewall.ControllerVersion = version
+
+				errorList := ValidateInfrastructureConfigUpdate(infrastructureConfig, newInfrastructureConfig, cloudProfileConfig)
+				if allowed {
+					Expect(errorList).To(BeEmpty(), version)
+					continue
+				}
+
+				Expect(errorList).To(ConsistOf(PointTo(MatchFields(IgnoreExtras, Fields{
+					"Type":  Equal(field.ErrorTypeInvalid),
+					"Field": Equal("firewall.replicas"),
+				}))), version)
+			}
 		})
 
 		It("should not allow changing partition", func() {

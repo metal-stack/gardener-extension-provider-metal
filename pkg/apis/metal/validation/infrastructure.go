@@ -14,6 +14,9 @@ import (
 	"github.com/metal-stack/gardener-extension-provider-metal/pkg/apis/metal/helper"
 )
 
+// maxFirewallReplicas allows an active and a standby firewall. Further standbys do not make failovers any better.
+const maxFirewallReplicas = 2
+
 // ValidateInfrastructureConfigAgainstCloudProfile validates the given `InfrastructureConfig` against the given `CloudProfile`.
 func ValidateInfrastructureConfigAgainstCloudProfile(infra *apismetal.InfrastructureConfig, shoot *core.Shoot, cloudProfile *gardencorev1beta1.CloudProfile, cloudProfileConfig *apismetal.CloudProfileConfig, fldPath *field.Path) field.ErrorList {
 	allErrs := field.ErrorList{}
@@ -59,11 +62,16 @@ func ValidateInfrastructureConfigAgainstCloudProfile(infra *apismetal.Infrastruc
 	)
 
 	// Check if firewall-controller version is allowed
-	if _, err := ValidateFirewallControllerVersion(
+	fwcv, err := ValidateFirewallControllerVersion(
 		availableFirewallControllerVersions,
 		infra.Firewall.ControllerVersion,
-	); err != nil {
+	)
+	if err != nil {
 		allErrs = append(allErrs, field.Required(field.NewPath("controllerVersion"), err.Error()))
+	} else if r := infra.Firewall.Replicas; r != nil && *r > 1 {
+		if err := validateStandbySupport(fwcv); err != nil {
+			allErrs = append(allErrs, field.Invalid(firewallPath.Child("replicas"), *r, err.Error()))
+		}
 	}
 
 	return allErrs
@@ -102,6 +110,9 @@ func ValidateInfrastructureConfig(infra *apismetal.InfrastructureConfig) field.E
 	}
 	if infra.Firewall.Size == "" {
 		allErrs = append(allErrs, field.Required(firewallPath.Child("size"), "firewall size must be specified"))
+	}
+	if r := infra.Firewall.Replicas; r != nil && (*r < 1 || *r > maxFirewallReplicas) {
+		allErrs = append(allErrs, field.Invalid(firewallPath.Child("replicas"), *r, fmt.Sprintf("must be between 1 and %d", maxFirewallReplicas)))
 	}
 
 	availableNetworks := sets.NewString()
@@ -185,11 +196,16 @@ func ValidateInfrastructureConfigUpdate(oldConfig, newConfig *apismetal.Infrastr
 	)
 
 	// Check if firewall-controller version is allowed
-	if _, err := ValidateFirewallControllerVersion(
+	fwcv, err := ValidateFirewallControllerVersion(
 		availableFirewallControllerVersions,
 		newConfig.Firewall.ControllerVersion,
-	); err != nil {
+	)
+	if err != nil {
 		allErrs = append(allErrs, field.Required(field.NewPath("controllerVersion"), err.Error()))
+	} else if r := newConfig.Firewall.Replicas; r != nil && *r > 1 {
+		if err := validateStandbySupport(fwcv); err != nil {
+			allErrs = append(allErrs, field.Invalid(firewallPath.Child("replicas"), *r, err.Error()))
+		}
 	}
 
 	return allErrs

@@ -30,6 +30,9 @@ type Firewall struct {
 	// FirewallCreateTimeout is the duration after which a firewall in the creation phase will be recreated.
 	// +optional
 	FirewallCreateTimeout *metav1.Duration `json:"firewallCreateTimeout,omitempty"`
+	// Replicas is the amount of firewalls for the cluster. With two replicas, one of them is a standby. Defaults to 1.
+	// +optional
+	Replicas *int `json:"replicas,omitempty"`
 }
 
 type RateLimit struct {

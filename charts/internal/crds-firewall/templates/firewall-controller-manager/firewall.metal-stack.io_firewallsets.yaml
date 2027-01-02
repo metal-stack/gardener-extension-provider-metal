@@ -134,6 +134,13 @@ spec:
                         description: ControllerVersion holds the firewall-controller
                           version to reconcile.
                         type: string
+                      distanceStep:
+                        description: |-
+                          DistanceStep is the amount of hops by which the firewall-controller extends the as-path per distance.
+                          It depends on the topology of the partition: 1 is sufficient if all firewalls of a cluster are in the same rack,
+                          5 if they are in different racks and 9 if they are in different pods that are connected by super-spines.
+                          It has no effect on the longest distance, which always has the same as-path length. Defaults to 5.
+                        type: integer
                       dnsPort:
                         description: DNSPort specifies port to which DNS proxy should
                           be bound

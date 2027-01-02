@@ -413,6 +413,7 @@ func autoConvert_v1alpha1_Firewall_To_metal_Firewall(in *Firewall, out *metal.Fi
 	out.AutoUpdateMachineImage = in.AutoUpdateMachineImage
 	out.FirewallHealthTimeout = (*v1.Duration)(unsafe.Pointer(in.FirewallHealthTimeout))
 	out.FirewallCreateTimeout = (*v1.Duration)(unsafe.Pointer(in.FirewallCreateTimeout))
+	out.Replicas = (*int)(unsafe.Pointer(in.Replicas))
 	return nil
 }
 
@@ -432,6 +433,7 @@ func autoConvert_metal_Firewall_To_v1alpha1_Firewall(in *metal.Firewall, out *Fi
 	out.AutoUpdateMachineImage = in.AutoUpdateMachineImage
 	out.FirewallHealthTimeout = (*v1.Duration)(unsafe.Pointer(in.FirewallHealthTimeout))
 	out.FirewallCreateTimeout = (*v1.Duration)(unsafe.Pointer(in.FirewallCreateTimeout))
+	out.Replicas = (*int)(unsafe.Pointer(in.Replicas))
 	return nil
 }
 
@@ -666,6 +668,7 @@ func Convert_metal_NftablesExporter_To_v1alpha1_NftablesExporter(in *metal.Nftab
 
 func autoConvert_v1alpha1_Partition_To_metal_Partition(in *Partition, out *metal.Partition, s conversion.Scope) error {
 	out.FirewallTypes = *(*[]string)(unsafe.Pointer(&in.FirewallTypes))
+	out.FirewallDistanceStep = (*byte)(unsafe.Pointer(in.FirewallDistanceStep))
 	out.NetworkIsolation = (*metal.NetworkIsolation)(unsafe.Pointer(in.NetworkIsolation))
 	return nil
 }
@@ -677,6 +680,7 @@ func Convert_v1alpha1_Partition_To_metal_Partition(in *Partition, out *metal.Par
 
 func autoConvert_metal_Partition_To_v1alpha1_Partition(in *metal.Partition, out *Partition, s conversion.Scope) error {
 	out.FirewallTypes = *(*[]string)(unsafe.Pointer(&in.FirewallTypes))
+	out.FirewallDistanceStep = (*byte)(unsafe.Pointer(in.FirewallDistanceStep))
 	out.NetworkIsolation = (*NetworkIsolation)(unsafe.Pointer(in.NetworkIsolation))
 	return nil
 }

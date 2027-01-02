@@ -71,6 +71,30 @@ var _ = Describe("CloudProfileConfig validation", func() {
 			Expect(errorList).To(BeEmpty())
 		})
 
+		It("should only allow distance steps between 1 and 9", func() {
+			validate := func(step uint8) field.ErrorList {
+				cloudProfileConfig.MetalControlPlanes = map[string]apismetal.MetalControlPlane{
+					"prod": {
+						Partitions: map[string]apismetal.Partition{
+							"partition-b": {FirewallDistanceStep: &step},
+						},
+					},
+				}
+
+				return ValidateCloudProfileConfig(cloudProfileConfig, cloudProfile, path)
+			}
+
+			for _, step := range []uint8{1, 5, 9} {
+				Expect(validate(step)).To(BeEmpty())
+			}
+			for _, step := range []uint8{0, 10} {
+				Expect(validate(step)).To(ConsistOf(PointTo(MatchFields(IgnoreExtras, Fields{
+					"Type":  Equal(field.ErrorTypeInvalid),
+					"Field": Equal("test.metalControlPlanes.prod.partitions.partition-b.firewallDistanceStep"),
+				}))))
+			}
+		})
+
 		It("should prevent declaring partitions that are not configured in zones", func() {
 			cloudProfileConfig.MetalControlPlanes = map[string]apismetal.MetalControlPlane{
 				"prod": {

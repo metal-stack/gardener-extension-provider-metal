@@ -68,6 +68,12 @@ spec:
             type: string
           metadata:
             type: object
+          replicas:
+            description: |-
+              Replicas is the amount of firewalls that the firewall set of this firewall should have.
+              With more than one, the firewall-controller preserves the source ports of connections with a static egress ip, such
+              that they survive a failover. This field is orchestrated by the set controller.
+            type: integer
           spec:
             description: Spec contains the firewall specification.
             properties:
@@ -98,6 +104,13 @@ spec:
                 description: ControllerVersion holds the firewall-controller version
                   to reconcile.
                 type: string
+              distanceStep:
+                description: |-
+                  DistanceStep is the amount of hops by which the firewall-controller extends the as-path per distance.
+                  It depends on the topology of the partition: 1 is sufficient if all firewalls of a cluster are in the same rack,
+                  5 if they are in different racks and 9 if they are in different pods that are connected by super-spines.
+                  It has no effect on the longest distance, which always has the same as-path length. Defaults to 5.
+                type: integer
               dnsPort:
                 description: DNSPort specifies port to which DNS proxy should be bound
                 type: integer

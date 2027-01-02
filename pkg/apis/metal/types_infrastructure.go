@@ -28,6 +28,8 @@ type Firewall struct {
 	FirewallHealthTimeout *metav1.Duration
 	// FirewallCreateTimeout is the duration after which a firewall in the creation phase will be recreated.
 	FirewallCreateTimeout *metav1.Duration
+	// Replicas is the amount of firewalls for the cluster. With two replicas, one of them is a standby. Defaults to 1.
+	Replicas *int
 }
 
 type RateLimit struct {
